@@ -107,7 +107,7 @@ class MLP:
         # Sigmoid
         # ReLU
         batch_size = dJdy_hat.shape[0]
-        self.grads['dJdW2'] = self.dJdy_hat * self.linear2
+        self.grads['dJdW2'] = self.dJdy_hat * self.cache['linear2']
         self.grads['dJdb2'] = 
 
         return  
