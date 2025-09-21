@@ -46,34 +46,34 @@ def normalize_and_jitter(img, step=32):
 
 
 def gradient_descent(input, model, loss, iterations=256):
-    lr = 0.05 #learning coefficient (0.01, 0.05, 0.08, 0.1, 0.25, 0.5, 0.8 )
-    decay=1e-4
-    #x = input.clone().detach().to(DEVICE).requires_grad_(True)
-    for iter in range(0,256):
-        sigma = 2
-        # Calculate kernel size (example using 3*sigma rule)
+    lr = 0.2            #learning coefficient (0.01, 0.05, 0.08, 0.1, 0.25, 0.5, 0.8 )
+    decay=1e-3          # using this decay value, tried different ones such as 1e-4 , 1e-8 
+    for iter in range(0,256): # number of iterations told to use
+        sigma = 2.0 # using a default sigma value which worked best, other values gave me lower loss values
+        # Calculating kernel size , online it said to use the 3*sigma rule which is done below
         kernel_size_val = int(sigma * 3 * 2 + 1) # Ensure odd and large enough
         if kernel_size_val % 2 == 0:
-            kernel_size_val += 1 # Make it odd
+            kernel_size_val += 1 # Online paper it also recommended to make the kernel size value odd and not even
 
         kernel_size = (kernel_size_val, kernel_size_val)
-        x_aug = normalize_and_jitter(input)
-        gaussian_blur_transform = transforms.GaussianBlur(kernel_size, sigma=(0.01, sigma)) #kernel_size=(5, 9),
+        x_aug = normalize_and_jitter(input)                 # normalizing the input as stated in the homework
+        gaussian_blur_transform = transforms.GaussianBlur(kernel_size, sigma=(0.01, sigma)) # using gaussian blue transform as function to blue input image
 
         # Apply the blur to the tensor
-        blurred_tensor = gaussian_blur_transform(x_aug)
-        blurred_tensor = torch.clamp(blurred_tensor, min=0, max=1)
-        out = model(blurred_tensor)
-        loss_new = loss(out)
-        # weight decay
+        blurred_tensor = gaussian_blur_transform(x_aug)     # applying blur to the input image, above we were setting it up
+        blurred_tensor = torch.clamp(blurred_tensor, min=0, max=1)  # here  we are clamping the values of the pixels to 0 to 1 as stated in the homework paper
+        out = model(blurred_tensor)                                 # passing the blurred and clamped input to the model for a forward pass
+        loss_new = loss(out)                                        # calculating the loss of the current data
+        # weight decay                                              # using weight decay rule to the output after forward pass
         if decay > 0:
             loss_new = loss_new + decay * (input**2).sum()
-        loss_new.backward()
-        with torch.no_grad():
+        loss_new.backward()                                         # backward pass and calculatig gradients
+        with torch.no_grad():                                       # calculating gradients but for the image input now instead of the weights
             blurred_grad = gaussian_blur_transform(input.grad)
-            input -= lr *blurred_grad
-        input.grad.zero_()
-    return input  # IMPLEMENT ME
+            input -= lr *blurred_grad                               # lr is our learning coefficient or how fast we want to reach the origin times the current gradient and subtracted from
+                                                                    # original blurred image input
+        input.grad.zero_()                                          # putting gradients calculated from image back to zero
+    return input  # IMPLEMENT ME                                    # outputting the image with GD performed on it, with optimizer
 
 
 def forward_and_return_activation(model, input, module):
