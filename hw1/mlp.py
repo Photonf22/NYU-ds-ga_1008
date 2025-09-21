@@ -46,7 +46,7 @@ class MLP:
         # put all the cache value you need in self.cache
         self.cache = dict()
     def forward_relu(self, x):
-        return torch.relu(x)
+        return torch.clamp(x, min=0.0)
     
     def forward_identity(self, x):
         return x
@@ -58,27 +58,28 @@ class MLP:
         # TODO: Implement the forward function
         loss = 0.0
         self.linear_1_in_features = x.size(1)
-        linear1 = x @ self.W1 + self.b1
-        self.linear_1_out_features = linear1.shape(1)
-        self.linear_1_out_features = linear1.shape(1)
+        linear1 = x @ self.parameters['W1'].t() + self.parameters['b1']
+        self.linear_1_out_features = linear1.size(1)
+        self.linear_1_out_features = linear1.size(1)
         """
         Args:
             x: tensor shape (batch_size, linear_1_in_features)
         """
         # First non linear function
         # Linear
-        if self.g_function == 'identity':
+        if self.f_function == 'identity':
             probs1= self.forward_identity(linear1)
         # ReLU
-        elif self.g_function == 'relu':
+        elif self.f_function == 'relu':
             probs1= self.forward_relu(linear1)
         # Sigmoid    
-        elif self.g_function == 'sigmoid':
+        elif self.f_function == 'sigmoid':
             probs1= self.forward_sigmoid(linear1)
         
-        linear2 = probs1 @ self.W2 + self.b2
-        self.linear_2_out_features = linear2.shape(1)
-        self.linear_2_out_features = linear2.shape(1)
+        linear2 = probs1 @ self.parameters['W2'].t() + self.parameters['b2']
+        self.linear_2_out_features = linear2.size(1)
+        self.linear_2_out_features = linear2.size(1)
+
         # Second non linear function 
         # Linear
         if self.g_function == 'identity':
@@ -90,10 +91,20 @@ class MLP:
         elif self.g_function == 'sigmoid':
             probs2= self.forward_sigmoid(linear2)
 
-        self.cache = dict(probs1=probs1, probs2=probs2, slinear1=linear1, linear2=linear2)
+        self.cache = dict(x=x, probs1=probs1, probs2=probs2, linear1=linear1, linear2=linear2)
         
-        return linear2
+        return probs2
         #pass
+
+    def backward_relu(self,x,h2):
+        dJdW = x * (h2 > 0).to(h2.dtype)
+        return dJdW
+    
+    def backward_identity(self,x):
+        return x
+
+    def backward_sigmoid(self,x,h2):
+        return x * (h2 * (1.0 - h2))
     
     def backward(self, dJdy_hat):
         """
@@ -102,16 +113,34 @@ class MLP:
         """
         # TODO: Implement the backward function
         #pass
+        linear2, linear1, probs2, probs1,x = self.cache['linear2'], self.cache['linear1'], self.cache['probs2'], self.cache['probs1'],self.cache['x']
+        
+        # second non linear layer
+        batch_size = dJdy_hat.numel()
+        if self.g_function == 'identity':                   # identity
+            tmp = self.backward_identity(dJdy_hat)
+        elif self.g_function == 'relu':                     # ReLU
+            tmp = self.backward_relu(dJdy_hat,linear2)
+        elif self.g_function == 'sigmoid':                  # Sigmoid
+            tmp = self.backward_sigmoid(dJdy_hat,probs2)      
 
-        # Linear
-        # Sigmoid
-        # ReLU
-        batch_size = dJdy_hat.shape[0]
-        self.grads['dJdW2'] = self.dJdy_hat * self.cache['linear2']
-        self.grads['dJdb2'] = 
+        self.grads["dJdW2"] += tmp.t() @ probs1
+        self.grads["dJdb2"] += tmp.sum(dim=0)
 
-        return  
-    
+        dJdtmp = tmp.matmul(self.parameters['W2'])
+
+        # first non linear layer
+        if self.f_function == 'identity':                   # identity
+            tmp2 = self.backward_identity(dJdtmp)
+        elif self.f_function == 'relu':                     # ReLU
+            tmp2 = self.backward_relu(dJdtmp,linear1)
+        elif self.f_function == 'sigmoid':                  # Sigmoid
+            tmp2 = self.backward_sigmoid(dJdtmp,probs1)     
+
+        
+        self.grads["dJdW1"] += tmp2.t() @ x
+        self.grads["dJdb1"] += tmp2.sum(dim=0)
+
     def clear_grad_and_cache(self):
         for grad in self.grads:
             self.grads[grad].zero_()
@@ -128,7 +157,8 @@ def mse_loss(y, y_hat):
         dJdy_hat: The gradient tensor of shape (batch_size, linear_2_out_features)
     """
     # TODO: Implement the mse loss
-    batch_size = y_hat.shape[1]
+    batch_size = y_hat.numel()
+
     J = (1/batch_size) * torch.sum(torch.pow(y - y_hat,2))
     dJdy_hat = (2/batch_size) * (y_hat - y)
     return J, dJdy_hat
@@ -154,16 +184,4 @@ def bce_loss(y, y_hat):
     return J, dJdy_hat
 
     # return loss, dJdy_hat
-
-
-if __name__ == "__main__":
-    #main()
-
-
-
-
-
-
-
-
 

@@ -46,6 +46,33 @@ def normalize_and_jitter(img, step=32):
 
 
 def gradient_descent(input, model, loss, iterations=256):
+    lr = 0.05 #learning coefficient (0.01, 0.05, 0.08, 0.1, 0.25, 0.5, 0.8 )
+    decay=1e-4
+    #x = input.clone().detach().to(DEVICE).requires_grad_(True)
+    for iter in range(0,256):
+        sigma = 2
+        # Calculate kernel size (example using 3*sigma rule)
+        kernel_size_val = int(sigma * 3 * 2 + 1) # Ensure odd and large enough
+        if kernel_size_val % 2 == 0:
+            kernel_size_val += 1 # Make it odd
+
+        kernel_size = (kernel_size_val, kernel_size_val)
+        x_aug = normalize_and_jitter(input)
+        gaussian_blur_transform = transforms.GaussianBlur(kernel_size, sigma=(0.01, sigma)) #kernel_size=(5, 9),
+
+        # Apply the blur to the tensor
+        blurred_tensor = gaussian_blur_transform(x_aug)
+        blurred_tensor = torch.clamp(blurred_tensor, min=0, max=1)
+        out = model(blurred_tensor)
+        loss_new = loss(out)
+        # weight decay
+        if decay > 0:
+            loss_new = loss_new + decay * (input**2).sum()
+        loss_new.backward()
+        with torch.no_grad():
+            blurred_grad = gaussian_blur_transform(input.grad)
+            input -= lr *blurred_grad
+        input.grad.zero_()
     return input  # IMPLEMENT ME
 
 
