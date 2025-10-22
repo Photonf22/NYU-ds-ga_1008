@@ -46,10 +46,10 @@ def normalize_and_jitter(img, step=32):
 
 
 def gradient_descent(input, model, loss, iterations=256):
-    lr = 0.2            #learning coefficient (0.01, 0.05, 0.08, 0.1, 0.25, 0.5, 0.8 )
-    decay=1e-3          # using this decay value, tried different ones such as 1e-4 , 1e-8 
+    lr = 0.02            #learning coefficient (0.01, 0.05, 0.08, 0.1, 0.25, 0.5, 0.8 )
+    decay=1e-6          # using this decay value, tried different ones such as 1e-4 , 1e-8 
     for iter in range(0,256): # number of iterations told to use
-        sigma = 2.0 # using a default sigma value which worked best, other values gave me lower loss values
+        sigma = 1.8 # using a default sigma value which worked best, other values gave me lower loss values
         # Calculating kernel size , online it said to use the 3*sigma rule which is done below
         kernel_size_val = int(sigma * 3 * 2 + 1) # Ensure odd and large enough
         if kernel_size_val % 2 == 0:
